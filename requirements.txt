@@ -1,0 +1,7 @@
+fastapi==0.165.0
+numpy==1.26.4
+Pillow>=11,<13
+paddlepaddle==3.3.0
+paddlex[ocr]==3.3.13
+python-multipart==0.0.34
+uvicorn==0.55.0

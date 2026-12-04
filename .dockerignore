@@ -1,0 +1,7 @@
+**
+!Dockerfile
+!requirements.txt
+!ocr_service/
+!ocr_service/*.py
+**/__pycache__
+**/*.pyc
