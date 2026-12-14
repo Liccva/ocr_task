@@ -92,3 +92,12 @@ def ocr(
         file.file.close()
     with request.app.state.lock:
         return response_for(image, request.app.state.recognize)
+
+
+if __name__ == "__main__":
+    import paddle
+    import uvicorn
+
+    # Сбрасываем обработчики Paddle до запуска Uvicorn.
+    paddle.disable_signal_handler()
+    uvicorn.run(app, host="0.0.0.0", port=8000)

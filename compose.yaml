@@ -2,5 +2,12 @@ services:
   ocr:
     build:
       context: .
+      target: ocr
+    stop_grace_period: 120s
     ports:
       - "127.0.0.1:${OCR_HOST_PORT:-8000}:8000"
+  tests:
+    profiles: [tests]
+    build:
+      context: .
+      target: tests

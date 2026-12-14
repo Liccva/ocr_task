@@ -1,9 +1,22 @@
 # syntax=docker/dockerfile:1
-FROM python:3.11-slim-bookworm
+FROM python:3.11-slim-bookworm AS base
 
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
-    PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True PADDLE_PDX_DISABLE_DEVICE_FALLBACK=True
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
+
+FROM base AS tests
+
+COPY requirements-test.txt .
+RUN python -m pip install --no-cache-dir -r requirements-test.txt
+
+COPY ocr_service/ ./ocr_service/
+COPY tests/ ./tests/
+
+CMD ["python", "-m", "unittest", "discover", "-s", "tests", "-v"]
+
+FROM base AS ocr
+
+ENV PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True PADDLE_PDX_DISABLE_DEVICE_FALLBACK=True
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl libgl1 libglib2.0-0 libgomp1 \
@@ -25,4 +38,4 @@ RUN python -m ocr_service.models
 COPY ocr_service/ ./ocr_service/
 
 EXPOSE 8000
-CMD ["python", "-m", "uvicorn", "ocr_service.api:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "-m", "ocr_service.api"]
