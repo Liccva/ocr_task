@@ -49,7 +49,7 @@ def response_for(image, recognize):
         warnings.append("Таблицы на странице не найдены.")
     for number, (bounds, prediction) in enumerate(predictions, start=1):
         name = f"Таблица {number}"
-        rows = prediction["rows"] if "rows" in prediction else table_rows(prediction["pred_html"])
+        rows = prediction["rows"] if "rows" in prediction else table_rows(prediction.get("pred_html") or "")
         if not rows:
             warnings.append(f"Не удалось извлечь структуру таблицы {number}.")
             continue
@@ -61,7 +61,7 @@ def response_for(image, recognize):
         text for box, text in fragments if not any(contains_center(bounds, box) for bounds in table_bounds)
     )
     return {
-        "document_type": "document_with_tables" if predictions else "document",
+        "document_type": "document_with_tables" if tables else "document",
         "tables": tables,
         "text_outside_tables": text_outside_tables,
         "warnings": warnings,

@@ -1,5 +1,6 @@
 from collections import defaultdict
 from itertools import combinations
+from numbers import Integral
 from statistics import median
 
 import cv2
@@ -97,6 +98,40 @@ def _overlap(first, second):
     return intersection / smallest if smallest > 0 else 0
 
 
+def _match_table_predictions(regions, predictions):
+    if not regions:
+        return {}
+
+    matches = {}
+    unnumbered = []
+    for index, prediction in enumerate(predictions):
+        if not prediction:
+            continue
+        region_id = prediction.get("table_region_id")
+        if isinstance(region_id, Integral) and 1 <= region_id <= len(regions):
+            matches.setdefault(region_id - 1, prediction)
+        else:
+            unnumbered.append((index, prediction))
+
+    for index, prediction in unnumbered:
+        if len(regions) == len(predictions) and "table_region_id" not in prediction:
+            matches.setdefault(index, prediction)
+            continue
+        boxes = prediction.get("cell_box_list")
+        if boxes is None or len(boxes) == 0:
+            continue
+        points = np.asarray(boxes, dtype=float).reshape(-1, 2)
+        bounds = (*points.min(axis=0), *points.max(axis=0))
+        ranked = [
+            (_overlap(bounds, region), -sum(abs(a - b) for a, b in zip(bounds, region)))
+            for region in regions
+        ]
+        index = max(range(len(regions)), key=ranked.__getitem__)
+        if ranked[index][0] >= 0.6:
+            matches.setdefault(index, prediction)
+    return matches
+
+
 def refine_tables(image, result):
     regions = [box["coordinate"] for box in result["layout_det_res"]["boxes"] if box["label"].lower() == "table"]
     ocr = result["overall_ocr_res"]
@@ -116,7 +151,8 @@ def refine_tables(image, result):
         tables.append((bounds, {"rows": _read_grid(row_count, cells, fragments)}))
 
     grid_bounds = [bounds for bounds, _ in tables]
-    for region, prediction in zip(regions, result["table_res_list"], strict=True):
+    predictions = _match_table_predictions(regions, result.get("table_res_list") or [])
+    for index, region in enumerate(regions):
         if not any(_overlap(region, bounds) >= 0.6 for bounds in grid_bounds):
-            tables.append((region, prediction))
+            tables.append((region, predictions.get(index) or {}))
     return sorted(tables, key=lambda item: (item[0][1], item[0][0])), fragments
